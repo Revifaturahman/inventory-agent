@@ -1,0 +1,125 @@
+// Prisma Schema for Inventory Management System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StockOpnameStatus {
+  DRAFT
+  COMPLETED
+}
+
+enum PurchaseStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id           Int       @id @default(autoincrement())
+  categoryId   Int
+  name         String
+  sku          String    @unique
+  minimumStock Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  category Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  variants Variant[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model Variant {
+  id           Int       @id @default(autoincrement())
+  productId    Int
+  name         String
+  sku          String    @unique
+  stock        Int       @default(0)
+  minimumStock Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  product          Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  stockOpnameItems StockOpnameItem[]
+  purchaseItems    PurchaseItem[]
+
+  @@index([productId])
+  @@map("variants")
+}
+
+model StockOpname {
+  id           Int               @id @default(autoincrement())
+  opnameNumber String            @unique
+  status       StockOpnameStatus @default(DRAFT)
+  notes        String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  items StockOpnameItem[]
+
+  @@map("stock_opnames")
+}
+
+model StockOpnameItem {
+  id            Int         @id @default(autoincrement())
+  stockOpnameId Int
+  variantId     Int
+  systemStock   Int
+  actualStock   Int
+  difference    Int
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  stockOpname StockOpname @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
+  variant     Variant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([stockOpnameId])
+  @@index([variantId])
+  @@map("stock_opname_items")
+}
+
+model Purchase {
+  id             Int            @id @default(autoincrement())
+  purchaseNumber String         @unique
+  status         PurchaseStatus @default(DRAFT)
+  notes          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  items PurchaseItem[]
+
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id         Int      @id @default(autoincrement())
+  purchaseId Int
+  variantId  Int
+  quantity   Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  variant  Variant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId])
+  @@index([variantId])
+  @@map("purchase_items")
+}
